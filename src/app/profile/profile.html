@@ -1,0 +1,322 @@
+<app-navbar-med></app-navbar-med>
+<div class="profile-container" id="doctor">
+  <!-- Loading Spinner -->
+  <div class="loading-spinner" *ngIf="loading">
+    <div class="spinner"></div>
+    <p>Chargement du profil...</p>
+  </div>
+
+  <!-- Error and Success Alerts -->
+  <div class="error-alert" *ngIf="error">
+    <span class="error-icon">⚠️</span>
+    <span>{{ error }}</span>
+    <button (click)="clearError()" class="close-btn">×</button>
+  </div>
+  <div class="success-alert" *ngIf="successMessage">
+    <span class="success-icon">✅</span>
+    <span>{{ successMessage }}</span>
+    <button (click)="clearSuccess()" class="close-btn">×</button>
+  </div>
+
+  <!-- Profile Content -->
+  <div class="profile-content" *ngIf="doctor && !loading">
+    
+    <!-- Main Profile Card -->
+    <div class="profile-main-card">
+      <div class="profile-banner"></div>
+      
+      <div class="profile-header">
+        <div class="avatar-container">
+          <div class="profile-avatar">
+            <img *ngIf="doctor.photoUrl" [src]="doctor.photoUrl" [alt]="doctor.prenom + ' ' + doctor.nom">
+            <div *ngIf="!doctor.photoUrl" class="avatar-placeholder">
+              {{ getInitials() }}
+            </div>
+          </div>
+        </div>
+        
+        <div class="profile-info">
+          <div class="name-section">
+            <h1 class="profile-name">Dr. {{ doctor.prenom }} {{ doctor.nom }}</h1>
+            <button class="edit-name-btn" (click)="toggleEditMode()" *ngIf="!isEditing">
+              ✏️
+            </button>
+          </div>
+          
+          <p class="profile-title">{{ doctor.specialite?.nom || 'Médecin' }}</p>
+          
+          <div class="profile-location" *ngIf="doctor.adresseCabinet">
+            📍 {{ doctor.adresseCabinet }}
+          </div>
+          
+          <div class="profile-actions">
+            <button class="btn-primary" (click)="toggleEditMode()">
+              {{ isEditing ? 'Annuler l\'édition' : 'Modifier le profil' }}
+            </button>
+            <button class="btn-outline">
+              <span class="tab-icon"><i class="fa-solid fa-share-nodes"></i></span>    Partager le profil
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Professional Stats -->
+      <div class="professional-stats">
+        <div class="stat-card" >
+          <div class="stat-label" > <i class="fa-solid fa-dollar-sign"></i>   Tarif indicatif</div>
+          <div class="stat-value pricing">{{ getPricing() }} MAD/consultation</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Expérience</div>
+          <div class="stat-value">{{ getExperience() }}</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Edit Form -->
+    <div class="edit-form-container" *ngIf="isEditing">
+      <div class="profile-tabs">
+        <button class="tab-btn" [class.active]="activeTab === 'profile'" (click)="setActiveTab('profile')">
+          <span class="tab-icon">👤</span> Profil
+        </button>
+        <!-- Vous pouvez ajouter d'autres onglets si nécessaire -->
+      </div>
+
+      <div class="form-card" *ngIf="activeTab === 'profile'">
+        <h3>Informations de base</h3>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Prénom</label>
+            <input class="form-input" [(ngModel)]="doctor.prenom" placeholder="Prénom">
+          </div>
+          <div class="form-group">
+            <label>Nom</label>
+            <input class="form-input" [(ngModel)]="doctor.nom" placeholder="Nom">
+          </div>
+          <div class="form-group">
+            <label>Spécialité</label>
+            <select class="form-select" [(ngModel)]="doctor.specialite.nom">
+              <option *ngFor="let spec of specialites" [value]="spec.nom">{{ spec.nom }}</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Téléphone</label>
+            <input class="form-input" [(ngModel)]="doctor.telephone" placeholder="Téléphone">
+          </div>
+          <div class="form-group full-width">
+            <label>Adresse du cabinet</label>
+            <input class="form-input" [(ngModel)]="doctor.adresseCabinet" placeholder="Adresse du cabinet">
+          </div>
+          <div class="form-group">
+            <label> <i class="fa-solid fa-dollar-sign"></i>  Tarif de consultation</label>
+            <input class="form-input" type="number" [(ngModel)]="doctor.tarifConsultation" placeholder="Tarif">
+          </div>
+          <div class="form-group">
+            <label>Années d'expérience</label>
+            <input class="form-input" type="number" [(ngModel)]="doctor.anneesExperience" placeholder="Années d'expérience">
+          </div>
+          <div class="form-group full-width">
+            <label>Bio</label>
+            <textarea class="form-textarea" [(ngModel)]="doctor.bio" placeholder="Bio"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <button class="btn-secondary" (click)="toggleEditMode()">Annuler</button>
+        <button class="btn-primary" (click)="updateProfile()" [disabled]="!hasChanges()">Sauvegarder les modifications</button>
+      </div>
+    </div>
+
+    <!-- Cards Grid for New Sections -->
+    <div class="cards-layout">
+
+      <div class="cards-row">
+
+      <!-- Formations/Diplômes Card -->
+        <div class="info-card large-card">
+          <div class="card-header">
+          <div class="card-title">
+            Formations
+          </div>
+          <button class="add-btn" (click)="openDiplomeModal()" *ngIf="isEditing">+</button>
+        </div>
+        <div class="diplomes-list" *ngIf="diplomes.length > 0; else noDiplomes">
+          <div class="info-item" *ngFor="let diplome of diplomes; let i = index">
+            <div class="item-header">
+              <span class="item-icon"><i class="fas fa-graduation-cap"></i></span>
+              <div class="item-content">
+                <div class="item-title">{{ diplome.nom }}</div>
+                <div class="item-subtitle" *ngIf="diplome.ecole">{{ diplome.ecole }}</div>
+                <div class="item-description" *ngIf="diplome.annee"> {{ diplome.annee }}</div>
+              </div>
+              <div class="item-actions" *ngIf="isEditing">
+                <button class="action-btn edit" (click)="editDiplome(i)"><i class="fas fa-pen"></i></button>
+                <button class="action-btn delete" (click)="deleteDiplome(i)"><i class="fas fa-trash"></i></button>
+                <button class="action-btn"><i class="fas fa-ellipsis-v"></i></button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <ng-template #noDiplomes>
+          <div class="empty-state">
+            <p>Aucun diplôme ajouté</p>
+            <button class="btn-outline" (click)="openDiplomeModal()" *ngIf="isEditing">Ajouter votre premier diplôme</button>
+          </div>
+        </ng-template>
+      </div>
+
+      <!-- Langues Card -->
+      <div class="info-card large-card">
+        <div class="card-header">
+          <div class="card-title">
+            Langues
+          </div>
+          <button class="add-btn" (click)="openLangueModal()" *ngIf="isEditing">+</button>
+        </div>
+        <div class="langues-list" *ngIf="langues.length > 0; else noLangues">
+          <div class="info-item" *ngFor="let langue of langues; let i = index">
+            <div class="item-header">
+              <span class="item-icon"><i class="fa-solid fa-globe"></i></span>
+              <div class="item-content">
+                <div class="item-title">{{ langue.nom }}</div>
+                <div class="item-subtitle" *ngIf="langue.niveau">{{ getNiveauLabel(langue.niveau) }}</div>
+              </div>
+              <div class="item-actions" *ngIf="isEditing">
+                <button class="action-btn" (click)="editLangue(i)">✏️</button>
+                <button class="action-btn delete" (click)="deleteLangue(i)">🗑️</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <ng-template #noLangues>
+          <div class="empty-state">
+            <p>Aucune langue ajoutée</p>
+            <button class="btn-outline" (click)="openLangueModal()" *ngIf="isEditing">Ajouter votre première langue</button>
+          </div>
+        </ng-template>
+      </div>
+    </div>
+
+    <div class="cards-row">
+      <div class="info-card small-card">
+        <div class="card-header">
+          <div class="card-title"> <i class="fa-solid fa-sack-dollar" style="color: #d0a81b;"></i> Tarif indicatif</div>
+        </div>
+        <div class="stat-value pricing">{{ getPricing() }} MAD/consultation</div>
+      </div>
+  
+      <div class="info-card small-card">
+        <div class="card-header">
+          <div class="card-title">Expérience</div>
+        </div>
+        <div class="stat-value">{{ getExperience() }}</div>
+      </div>
+    </div>
+    <div class="cards-row full-width">
+      <!-- Disponibilités Card -->
+      <div class="info-card disponibilites-card">
+        <div class="card-header">
+        
+          <div class="card-title">  <i class="fa-solid fa-calendar-days"></i>Disponibilités</div>
+          <button class="edit-btn" (click)="openDisponibiliteModal()">
+            <mat-icon>add</mat-icon>
+          </button>
+        </div>
+      
+        <div class="disponibilites-list">
+          <div *ngFor="let jour of joursDisponibles" class="day-card">
+            <div class="day-title">{{ getJourLabel(jour) }}</div>
+      
+            <div *ngIf="doctor.disponibilites[jour]?.length; else ferme">
+              <div class="creneaux">
+                <div *ngFor="let creneau of doctor.disponibilites[jour]">
+                  {{ creneau }}
+                </div>
+              </div>
+            </div>
+      
+            <ng-template #ferme>
+              <div class="ferme">Fermé</div>
+            </ng-template>
+          </div>
+        </div>
+      </div>
+      
+      
+    </div>
+    </div>
+  </div>
+
+  <!-- Modal pour Diplôme -->
+  <div class="modal" *ngIf="showDiplomeModal">
+    <div class="modal-content">
+      <h2>{{ editingDiplomeIndex >= 0 ? 'Modifier le diplôme' : 'Ajouter un diplôme' }}</h2>
+      <div class="form-group">
+        <label>Nom du diplôme</label>
+        <input class="form-input" [(ngModel)]="tempDiplome.nom" placeholder="Nom du diplôme">
+      </div>
+      <div class="form-group">
+        <label>École/Faculté</label>
+        <input class="form-input" [(ngModel)]="tempDiplome.ecole" placeholder="École ou faculté">
+      </div>
+      <div class="form-group">
+        <label>Année</label>
+        <input class="form-input" type="number" [(ngModel)]="tempDiplome.annee" placeholder="Année">
+      </div>
+      <div class="modal-actions">
+        <button class="btn-primary" (click)="saveDiplome()">Sauvegarder</button>
+        <button class="btn-secondary" (click)="closeDiplomeModal()">Annuler</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal pour Langue -->
+  <div class="modal" *ngIf="showLangueModal">
+    <div class="modal-content">
+      <h2>{{ editingLangueIndex >= 0 ? 'Modifier la langue' : 'Ajouter une langue' }}</h2>
+      <div class="form-group">
+        <label>Langue</label>
+        <select class="form-select" [(ngModel)]="tempLangue.nom">
+          <option *ngFor="let lang of languesDisponibles" [value]="lang">{{ lang }}</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Niveau</label>
+        <select class="form-select" [(ngModel)]="tempLangue.niveau">
+          <option *ngFor="let niv of niveauxLangues" [value]="niv.value">{{ niv.label }}</option>
+        </select>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-primary" (click)="saveLangue()">Sauvegarder</button>
+        <button class="btn-secondary" (click)="closeLangueModal()">Annuler</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal pour Disponibilité -->
+  <div class="modal" *ngIf="showDisponibiliteModal">
+    <div class="modal-content">
+      <h2>Ajouter une disponibilité</h2>
+      <div class="form-group">
+        <label>Jour</label>
+        <select class="form-select" [(ngModel)]="tempDisponibilite.jour">
+          <option *ngFor="let jour of joursDisponibles" [value]="jour">{{ getJourLabel(jour) }}</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Heure de début</label>
+        <input class="form-input" type="time" [(ngModel)]="tempDisponibilite.heureDebut">
+      </div>
+      <div class="form-group">
+        <label>Heure de fin</label>
+        <input class="form-input" type="time" [(ngModel)]="tempDisponibilite.heureFin">
+      </div>
+      <div class="modal-actions">
+        <button class="btn-primary" (click)="addDisponibilite()">Ajouter</button>
+        <button class="btn-secondary" (click)="closeDisponibiliteModal()">Annuler</button>
+      </div>
+    </div>
+  </div>
+
+</div>
